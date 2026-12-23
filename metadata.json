@@ -1,0 +1,6 @@
+{
+  "name": "PingDNS — Быстрый DNS для игр",
+  "description": "Реальный замер задержки публичных DNS-серверов прямо из браузера, подбор лучшего DNS для игр и готовые команды настройки для Windows, консолей, macOS, Android, Linux и роутеров.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
