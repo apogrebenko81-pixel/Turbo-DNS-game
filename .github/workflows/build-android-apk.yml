@@ -7,6 +7,9 @@ on:
       - 'android-app/**'
       - '.github/workflows/build-android-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,9 +35,23 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Upload PingDNS APK
+      - name: Prepare named APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PingDNS.apk
+
+      - name: Upload PingDNS APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PingDNS-android-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: android-app/app/build/outputs/apk/debug/PingDNS.apk
           if-no-files-found: error
+
+      - name: Publish latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: latest
+          name: PingDNS Android (APK)
+          body: |
+            Скачайте файл **PingDNS.apk** ниже и откройте его на телефоне Android для установки (обновление устанавливается прямо поверх прошлой версии).
+          files: android-app/app/build/outputs/apk/debug/PingDNS.apk
+          make_latest: 'true'

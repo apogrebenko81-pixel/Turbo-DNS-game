@@ -2,6 +2,7 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Gauge,
   Moon,
   Play,
@@ -17,7 +18,11 @@ import {
 } from '../lib/mobileProfiles';
 import { buildPlatformGuide, downloadTextFile } from '../lib/setupScripts';
 import type { DnsProvider, DnsResult } from '../types';
-import { PWAInstallButton } from './PWAInstallButton';
+import {
+  GITHUB_ACTIONS_URL,
+  GITHUB_RELEASES_URL,
+  PWAInstallButton,
+} from './PWAInstallButton';
 import { SantaFlyOverlay } from './SantaFlyOverlay';
 
 interface GameLauncherSectionProps {
@@ -507,9 +512,32 @@ export function GameLauncherSection({
               )}
             </div>
 
+            {effectiveDevice === 'android' && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] px-3.5 py-2.5 text-xs dark:border-emerald-400/25 dark:bg-emerald-500/[0.08]">
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  <span>Скачать APK (GitHub)</span>
+                </a>
+                <a
+                  href={GITHUB_ACTIONS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap shrink-0"
+                >
+                  Сборки Actions →
+                </a>
+              </div>
+            )}
+
             <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-              Браузер не может менять системный DNS сам — поэтому используются официальные
-              профили iOS, Частный DNS Android и .bat для Windows.
+              {effectiveDevice === 'android'
+                ? 'Нажмите «Скачать APK (GitHub)» → выберите PingDNS.apk → Установить (или используйте Частный DNS выше).'
+                : 'Браузер не может менять системный DNS сам — поэтому используются официальные профили iOS, Частный DNS Android и .bat для Windows.'}
             </p>
           </div>
         </div>
