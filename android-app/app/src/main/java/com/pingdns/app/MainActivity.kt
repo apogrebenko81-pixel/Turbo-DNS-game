@@ -1,5 +1,6 @@
 package com.pingdns.app
 
+import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -121,7 +123,7 @@ private fun PingDnsScreen() {
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == ComponentActivity.RESULT_OK) {
+        if (result.resultCode == Activity.RESULT_OK) {
             launchVpnService()
         }
     }
@@ -165,7 +167,8 @@ private fun PingDnsScreen() {
         modifier = Modifier
             .fillMaxSize()
             .background(BgCanvas)
-            .padding(horizontal = 16.dp, vertical = 18.dp)
+            .systemBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         // Header
         Text(
