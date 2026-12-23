@@ -31,6 +31,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ private val Emerald = Color(0xFF10B981)
 private val EmeraldDark = Color(0xFF052E1E)
 private val TextPrimary = Color(0xFFF1F5F9)
 private val TextMuted = Color(0xFF94A3B8)
+private val Amber = Color(0xFFF59E0B)
 private val Danger = Color(0xFFEF4444)
 
 class MainActivity : ComponentActivity() {
@@ -90,12 +93,15 @@ private fun PingDnsScreen() {
 
     val runningName by DnsVpnService.runningName.collectAsState()
     val runningIp by DnsVpnService.runningIp.collectAsState()
+    val cacheHits by DnsVpnService.cacheHits.collectAsState()
+    val lowLatencyRunning by DnsVpnService.lowLatencyActive.collectAsState()
     val isActive = runningName != null
 
     var selectedProvider by remember { mutableStateOf(DnsCatalog.PROVIDERS.first()) }
     var selectedGameIndex by remember { mutableStateOf(0) }
+    var lowLatencyMode by remember { mutableStateOf(true) }
     var isTesting by remember { mutableStateOf(false) }
-    val pingMap = remember { mutableStateMapOf<String, Int?>() }
+    val statsMap = remember { mutableStateMapOf<String, DnsPingStats?>() }
 
     val selectedGame = DnsCatalog.GAME_DOMAINS[selectedGameIndex]
 
@@ -105,6 +111,7 @@ private fun PingDnsScreen() {
             putExtra(DnsVpnService.EXTRA_NAME, selectedProvider.name)
             putExtra(DnsVpnService.EXTRA_PRIMARY, selectedProvider.primary)
             putExtra(DnsVpnService.EXTRA_SECONDARY, selectedProvider.secondary)
+            putExtra(DnsVpnService.EXTRA_LOW_LATENCY, lowLatencyMode)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.startForegroundService(intent)
@@ -129,7 +136,7 @@ private fun PingDnsScreen() {
     }
 
     fun requestStartOrStop() {
-        if (isActive && runningIp == selectedProvider.primary) {
+        if (isActive && runningIp == selectedProvider.primary && lowLatencyRunning == lowLatencyMode) {
             stopVpnService()
             return
         }
@@ -141,18 +148,22 @@ private fun PingDnsScreen() {
         }
     }
 
-    fun runPingTest() {
+    fun runStabilityTest() {
         if (isTesting) return
         isTesting = true
-        pingMap.clear()
+        statsMap.clear()
         scope.launch {
             var best: DnsProvider? = null
-            var bestMs = Int.MAX_VALUE
+            var bestScore = Double.MAX_VALUE
             for (provider in DnsCatalog.PROVIDERS) {
-                val ms = DnsPingTester.measureMedianMs(provider.primary, selectedGame.second)
-                pingMap[provider.id] = ms
-                if (ms != null && ms < bestMs) {
-                    bestMs = ms
+                val stats = DnsPingTester.measureStats(
+                    dnsIp = provider.primary,
+                    domain = selectedGame.second,
+                    rounds = 6
+                )
+                statsMap[provider.id] = stats
+                if (stats != null && stats.stabilityScore < bestScore) {
+                    bestScore = stats.stabilityScore
                     best = provider
                 }
             }
@@ -171,24 +182,37 @@ private fun PingDnsScreen() {
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         // Header
-        Text(
-            text = "PingDNS",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "PingDNS",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+            Text(
+                text = "v1.1",
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                color = TextMuted
+            )
+        }
+
         Text(
             text = if (isActive) {
-                "Активен: $runningName ($runningIp) · трафик игр идёт напрямую"
+                "Активен: $runningName ($runningIp) · из кэша: $cacheHits"
             } else {
-                "Выберите игру и DNS, затем нажмите «Запустить DNS»"
+                "Выберите игру и DNS — приложение подберёт самый стабильный"
             },
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             color = if (isActive) Emerald else TextMuted,
             modifier = Modifier.padding(top = 4.dp)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Game selector row
         Row(
@@ -198,16 +222,15 @@ private fun PingDnsScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             DnsCatalog.GAME_DOMAINS.forEachIndexed { idx, (label, _) ->
-                val selected = idx == selectedGameIndex
                 BoxChip(
                     label = label,
-                    selected = selected,
+                    selected = idx == selectedGameIndex,
                     onClick = { selectedGameIndex = idx }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Primary Start / Stop Card
         Column(
@@ -218,6 +241,7 @@ private fun PingDnsScreen() {
                 .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
+            val selectedStats = statsMap[selectedProvider.id]
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -237,19 +261,66 @@ private fun PingDnsScreen() {
                         color = TextMuted
                     )
                 }
-                val ms = pingMap[selectedProvider.id]
                 Text(
-                    text = if (ms != null) "$ms мс" else "—",
-                    fontSize = 18.sp,
+                    text = if (selectedStats != null) "${selectedStats.medianMs} мс" else "—",
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
-                    color = if (ms != null) Emerald else TextMuted
+                    color = if (selectedStats != null) Emerald else TextMuted
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            if (selectedStats != null) {
+                Text(
+                    text = "Джиттер ${selectedStats.jitterMs} мс · макс ${selectedStats.maxMs} мс · потери ${selectedStats.lossPercent}%",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextMuted,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
 
-            val isSameActive = isActive && runningIp == selectedProvider.primary
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Anti-spike Gaming Mode toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(BgCanvas)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "Игровой режим (анти-скачки)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Wi-Fi Low-Latency + кэш DNS + резервный опрос",
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+                }
+                Switch(
+                    checked = lowLatencyMode,
+                    onCheckedChange = { lowLatencyMode = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = EmeraldDark,
+                        checkedTrackColor = Emerald,
+                        uncheckedThumbColor = TextMuted,
+                        uncheckedTrackColor = SurfaceCard
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val isSameActive =
+                isActive && runningIp == selectedProvider.primary && lowLatencyRunning == lowLatencyMode
             Button(
                 onClick = { requestStartOrStop() },
                 modifier = Modifier
@@ -262,12 +333,10 @@ private fun PingDnsScreen() {
                 )
             ) {
                 Text(
-                    text = if (isSameActive) {
-                        "Остановить DNS"
-                    } else if (isActive) {
-                        "Переключить на ${selectedProvider.name}"
-                    } else {
-                        "Запустить DNS и играть"
+                    text = when {
+                        isSameActive -> "Остановить DNS"
+                        isActive -> "Применить ${selectedProvider.name}"
+                        else -> "Запустить DNS и играть"
                     },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
@@ -277,7 +346,7 @@ private fun PingDnsScreen() {
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
-                onClick = { runPingTest() },
+                onClick = { runStabilityTest() },
                 enabled = !isTesting,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -286,33 +355,43 @@ private fun PingDnsScreen() {
             ) {
                 Text(
                     text = if (isTesting) {
-                        "Замер пинга для ${selectedGame.first}..."
+                        "Тест стабильности ${selectedGame.first} (6 замеров)..."
                     } else {
-                        "Проверить пинг всех DNS (${selectedGame.first})"
+                        "Найти самый стабильный DNS (${selectedGame.first})"
                     },
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = TextPrimary
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "Все DNS-серверы",
-            fontSize = 14.sp,
+            text = "DNS-серверы (сортировка после теста по стабильности)",
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
+        val displayList = remember(statsMap.size, isTesting) {
+            if (statsMap.isEmpty()) {
+                DnsCatalog.PROVIDERS
+            } else {
+                DnsCatalog.PROVIDERS.sortedBy {
+                    statsMap[it.id]?.stabilityScore ?: Double.MAX_VALUE
+                }
+            }
+        }
+
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)
         ) {
-            items(DnsCatalog.PROVIDERS, key = { it.id }) { provider ->
+            items(displayList, key = { it.id }) { provider ->
                 val isSelected = provider.id == selectedProvider.id
-                val ms = pingMap[provider.id]
+                val stats = statsMap[provider.id]
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -324,7 +403,7 @@ private fun PingDnsScreen() {
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { selectedProvider = provider }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -336,28 +415,42 @@ private fun PingDnsScreen() {
                             color = TextPrimary
                         )
                         Text(
-                            text = "${provider.primary} · ${provider.note}",
+                            text = if (stats != null) {
+                                "джиттер ${stats.jitterMs} · макс ${stats.maxMs} мс · потери ${stats.lossPercent}%"
+                            } else {
+                                "${provider.primary} · ${provider.note}"
+                            },
                             fontSize = 11.sp,
                             color = TextMuted
                         )
                     }
                     Text(
                         text = when {
-                            ms != null -> "$ms мс"
-                            pingMap.containsKey(provider.id) -> "нет"
+                            stats != null -> "${stats.medianMs} мс"
+                            statsMap.containsKey(provider.id) -> "нет"
                             else -> "—"
                         },
                         fontSize = 13.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         color = when {
-                            ms == null -> TextMuted
-                            ms <= 45 -> Emerald
-                            ms <= 95 -> Color(0xFFF59E0B)
+                            stats == null -> TextMuted
+                            stats.medianMs <= 45 && stats.jitterMs <= 15 -> Emerald
+                            stats.medianMs <= 95 -> Amber
                             else -> Danger
                         }
                     )
                 }
+            }
+
+            item {
+                Text(
+                    text = "Совет: чтобы убрать скачки до 200 мс в матче, включите Wi-Fi 5 ГГц, закройте фоновые загрузки и отключите экономию батареи для PingDNS и CounterFlame.",
+                    fontSize = 11.sp,
+                    color = TextMuted,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                )
             }
         }
     }
