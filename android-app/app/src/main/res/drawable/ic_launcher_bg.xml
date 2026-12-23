@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle winter glow circle -->
+    <path
+        android:fillColor="#132238"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <!-- Tiny snow dots -->
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.55" android:pathData="M24,28a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.45" android:pathData="M82,30a1.6,1.6 0 1,0 0,3.2a1.6,1.6 0 1,0 0,-3.2z" />
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.5" android:pathData="M20,70a1.6,1.6 0 1,0 0,3.2a1.6,1.6 0 1,0 0,-3.2z" />
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.6" android:pathData="M85,72a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.4" android:pathData="M72,18a1.4,1.4 0 1,0 0,2.8a1.4,1.4 0 1,0 0,-2.8z" />
+    <path android:fillColor="#E2E8F0" android:fillAlpha="0.45" android:pathData="M36,84a1.5,1.5 0 1,0 0,3a1.5,1.5 0 1,0 0,-3z" />
+</vector>

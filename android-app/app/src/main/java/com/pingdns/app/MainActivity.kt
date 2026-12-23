@@ -1,6 +1,7 @@
 package com.pingdns.app
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -9,11 +10,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,17 +38,22 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -53,33 +61,124 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.sin
+import kotlin.random.Random
 
-private val BgCanvas = Color(0xFF0B0F17)
-private val SurfaceCard = Color(0xFF121826)
-private val BorderSubtle = Color(0x14FFFFFF)
-private val Emerald = Color(0xFF10B981)
-private val EmeraldDark = Color(0xFF052E1E)
-private val TextPrimary = Color(0xFFF1F5F9)
-private val TextMuted = Color(0xFF94A3B8)
-private val Amber = Color(0xFFF59E0B)
-private val Danger = Color(0xFFEF4444)
+private const val PREFS_NAME = "pingdns_prefs"
+private const val KEY_DARK_THEME = "dark_theme"
+private const val KEY_SNOW_ENABLED = "snow_enabled"
+
+private data class AppPalette(
+    val bg: Color,
+    val surface: Color,
+    val selectedCard: Color,
+    val border: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val textPrimary: Color,
+    val textMuted: Color,
+    val amber: Color,
+    val danger: Color,
+    val snowColor: Color,
+    val isDark: Boolean,
+)
+
+private val DarkPalette = AppPalette(
+    bg = Color(0xFF0B0F17),
+    surface = Color(0xFF121826),
+    selectedCard = Color(0xFF132520),
+    border = Color(0x18FFFFFF),
+    accent = Color(0xFF10B981),
+    onAccent = Color(0xFF052E1E),
+    textPrimary = Color(0xFFF1F5F9),
+    textMuted = Color(0xFF94A3B8),
+    amber = Color(0xFFF59E0B),
+    danger = Color(0xFFEF4444),
+    snowColor = Color(0xFFFFFFFF),
+    isDark = true,
+)
+
+private val LightPalette = AppPalette(
+    bg = Color(0xFFF4F6FA),
+    surface = Color(0xFFFFFFFF),
+    selectedCard = Color(0xFFECFDF5),
+    border = Color(0xFFE2E8F0),
+    accent = Color(0xFF059669),
+    onAccent = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF0F172A),
+    textMuted = Color(0xFF475569),
+    amber = Color(0xFFD97706),
+    danger = Color(0xFFDC2626),
+    snowColor = Color(0xFF94A3B8),
+    isDark = false,
+)
+
+private data class Snowflake(
+    val xFraction: Float,
+    val startY: Float,
+    val speed: Float,
+    val radiusDp: Float,
+    val swayAmp: Float,
+    val swaySpeed: Float,
+    val alpha: Float,
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val initialDark = prefs.getBoolean(KEY_DARK_THEME, true)
+        val initialSnow = prefs.getBoolean(KEY_SNOW_ENABLED, true)
+
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    background = BgCanvas,
-                    surface = SurfaceCard,
-                    primary = Emerald,
-                    onPrimary = EmeraldDark,
-                    onBackground = TextPrimary,
-                    onSurface = TextPrimary,
+            var isDark by remember { mutableStateOf(initialDark) }
+            var snowEnabled by remember { mutableStateOf(initialSnow) }
+            val palette = if (isDark) DarkPalette else LightPalette
+
+            val scheme = if (isDark) {
+                darkColorScheme(
+                    background = palette.bg,
+                    surface = palette.surface,
+                    primary = palette.accent,
+                    onPrimary = palette.onAccent,
+                    onBackground = palette.textPrimary,
+                    onSurface = palette.textPrimary,
                 )
-            ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = BgCanvas) {
-                    PingDnsScreen()
+            } else {
+                lightColorScheme(
+                    background = palette.bg,
+                    surface = palette.surface,
+                    primary = palette.accent,
+                    onPrimary = palette.onAccent,
+                    onBackground = palette.textPrimary,
+                    onSurface = palette.textPrimary,
+                )
+            }
+
+            MaterialTheme(colorScheme = scheme) {
+                Surface(modifier = Modifier.fillMaxSize(), color = palette.bg) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        PingDnsScreen(
+                            palette = palette,
+                            snowEnabled = snowEnabled,
+                            onToggleTheme = {
+                                val next = !isDark
+                                isDark = next
+                                prefs.edit().putBoolean(KEY_DARK_THEME, next).apply()
+                            },
+                            onToggleSnow = {
+                                val next = !snowEnabled
+                                snowEnabled = next
+                                prefs.edit().putBoolean(KEY_SNOW_ENABLED, next).apply()
+                            }
+                        )
+                        if (snowEnabled) {
+                            SnowOverlay(
+                                color = palette.snowColor,
+                                baseAlpha = if (palette.isDark) 0.52f else 0.42f
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -87,7 +186,62 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PingDnsScreen() {
+private fun SnowOverlay(
+    color: Color,
+    baseAlpha: Float
+) {
+    val flakes = remember {
+        val rng = Random(2026)
+        List(26) {
+            Snowflake(
+                xFraction = rng.nextFloat(),
+                startY = rng.nextFloat(),
+                speed = 0.035f + rng.nextFloat() * 0.045f,
+                radiusDp = 1.4f + rng.nextFloat() * 2.0f,
+                swayAmp = 8f + rng.nextFloat() * 14f,
+                swaySpeed = 0.6f + rng.nextFloat() * 0.9f,
+                alpha = 0.35f + rng.nextFloat() * 0.65f,
+            )
+        }
+    }
+
+    var startNanos by remember { mutableLongStateOf(0L) }
+    var elapsedSec by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (startNanos == 0L) startNanos = frameNanos
+                elapsedSec = (frameNanos - startNanos) / 1_000_000_000f
+            }
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val density = this.density
+        for (flake in flakes) {
+            val yFrac = (flake.startY + elapsedSec * flake.speed) % 1.08f
+            val y = (yFrac - 0.04f) * h
+            val sway = sin(elapsedSec * flake.swaySpeed + flake.xFraction * 12f) * flake.swayAmp * density
+            val x = (flake.xFraction * w + sway).coerceIn(0f, w)
+            drawCircle(
+                color = color.copy(alpha = (flake.alpha * baseAlpha).coerceIn(0f, 1f)),
+                radius = flake.radiusDp * density,
+                center = Offset(x, y)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PingDnsScreen(
+    palette: AppPalette,
+    snowEnabled: Boolean,
+    onToggleTheme: () -> Unit,
+    onToggleSnow: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -177,11 +331,11 @@ private fun PingDnsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgCanvas)
+            .background(palette.bg)
             .systemBarsPadding()
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        // Header
+        // Header with Light/Dark and Snow toggles
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -191,14 +345,23 @@ private fun PingDnsScreen() {
                 text = "PingDNS",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = palette.textPrimary
             )
-            Text(
-                text = "v1.1",
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = TextMuted
-            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeaderTogglePill(
+                    label = if (snowEnabled) "Снег: вкл" else "Снег: выкл",
+                    palette = palette,
+                    active = snowEnabled,
+                    onClick = onToggleSnow
+                )
+                HeaderTogglePill(
+                    label = if (palette.isDark) "Светлая" else "Тёмная",
+                    palette = palette,
+                    active = false,
+                    onClick = onToggleTheme
+                )
+            }
         }
 
         Text(
@@ -208,7 +371,7 @@ private fun PingDnsScreen() {
                 "Выберите игру и DNS — приложение подберёт самый стабильный"
             },
             fontSize = 12.sp,
-            color = if (isActive) Emerald else TextMuted,
+            color = if (isActive) palette.accent else palette.textMuted,
             modifier = Modifier.padding(top = 4.dp)
         )
 
@@ -225,6 +388,7 @@ private fun PingDnsScreen() {
                 BoxChip(
                     label = label,
                     selected = idx == selectedGameIndex,
+                    palette = palette,
                     onClick = { selectedGameIndex = idx }
                 )
             }
@@ -237,8 +401,8 @@ private fun PingDnsScreen() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(SurfaceCard)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(16.dp))
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
             val selectedStats = statsMap[selectedProvider.id]
@@ -252,13 +416,13 @@ private fun PingDnsScreen() {
                         text = selectedProvider.name,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = palette.textPrimary
                     )
                     Text(
                         text = "${selectedProvider.primary} / ${selectedProvider.secondary}",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = TextMuted
+                        color = palette.textMuted
                     )
                 }
                 Text(
@@ -266,7 +430,7 @@ private fun PingDnsScreen() {
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
-                    color = if (selectedStats != null) Emerald else TextMuted
+                    color = if (selectedStats != null) palette.accent else palette.textMuted
                 )
             }
 
@@ -275,7 +439,7 @@ private fun PingDnsScreen() {
                     text = "Джиттер ${selectedStats.jitterMs} мс · макс ${selectedStats.maxMs} мс · потери ${selectedStats.lossPercent}%",
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = palette.textMuted,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
@@ -287,7 +451,7 @@ private fun PingDnsScreen() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(BgCanvas)
+                    .background(palette.bg)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -297,22 +461,22 @@ private fun PingDnsScreen() {
                         text = "Игровой режим (анти-скачки)",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = palette.textPrimary
                     )
                     Text(
                         text = "Wi-Fi Low-Latency + кэш DNS + резервный опрос",
                         fontSize = 11.sp,
-                        color = TextMuted
+                        color = palette.textMuted
                     )
                 }
                 Switch(
                     checked = lowLatencyMode,
                     onCheckedChange = { lowLatencyMode = it },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = EmeraldDark,
-                        checkedTrackColor = Emerald,
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = SurfaceCard
+                        checkedThumbColor = palette.onAccent,
+                        checkedTrackColor = palette.accent,
+                        uncheckedThumbColor = palette.textMuted,
+                        uncheckedTrackColor = palette.surface
                     )
                 )
             }
@@ -328,8 +492,8 @@ private fun PingDnsScreen() {
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isSameActive) Danger else Emerald,
-                    contentColor = if (isSameActive) Color.White else EmeraldDark
+                    containerColor = if (isSameActive) palette.danger else palette.accent,
+                    contentColor = if (isSameActive) Color.White else palette.onAccent
                 )
             ) {
                 Text(
@@ -360,7 +524,7 @@ private fun PingDnsScreen() {
                         "Найти самый стабильный DNS (${selectedGame.first})"
                     },
                     fontSize = 12.sp,
-                    color = TextPrimary
+                    color = palette.textPrimary
                 )
             }
         }
@@ -368,10 +532,10 @@ private fun PingDnsScreen() {
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "DNS-серверы (сортировка после теста по стабильности)",
+            text = "DNS-серверы · v1.2",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
+            color = palette.textPrimary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
@@ -396,10 +560,10 @@ private fun PingDnsScreen() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) Color(0xFF132520) else SurfaceCard)
+                        .background(if (isSelected) palette.selectedCard else palette.surface)
                         .border(
                             width = 1.dp,
-                            color = if (isSelected) Emerald else BorderSubtle,
+                            color = if (isSelected) palette.accent else palette.border,
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { selectedProvider = provider }
@@ -412,7 +576,7 @@ private fun PingDnsScreen() {
                             text = provider.name,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary
+                            color = palette.textPrimary
                         )
                         Text(
                             text = if (stats != null) {
@@ -421,7 +585,7 @@ private fun PingDnsScreen() {
                                 "${provider.primary} · ${provider.note}"
                             },
                             fontSize = 11.sp,
-                            color = TextMuted
+                            color = palette.textMuted
                         )
                     }
                     Text(
@@ -434,10 +598,10 @@ private fun PingDnsScreen() {
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         color = when {
-                            stats == null -> TextMuted
-                            stats.medianMs <= 45 && stats.jitterMs <= 15 -> Emerald
-                            stats.medianMs <= 95 -> Amber
-                            else -> Danger
+                            stats == null -> palette.textMuted
+                            stats.medianMs <= 45 && stats.jitterMs <= 15 -> palette.accent
+                            stats.medianMs <= 95 -> palette.amber
+                            else -> palette.danger
                         }
                     )
                 }
@@ -447,7 +611,7 @@ private fun PingDnsScreen() {
                 Text(
                     text = "Совет: чтобы убрать скачки до 200 мс в матче, включите Wi-Fi 5 ГГц, закройте фоновые загрузки и отключите экономию батареи для PingDNS и CounterFlame.",
                     fontSize = 11.sp,
-                    color = TextMuted,
+                    color = palette.textMuted,
                     lineHeight = 16.sp,
                     modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
                 )
@@ -457,20 +621,42 @@ private fun PingDnsScreen() {
 }
 
 @Composable
+private fun HeaderTogglePill(
+    label: String,
+    palette: AppPalette,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Text(
+        text = label,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        color = if (active) palette.accent else palette.textPrimary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(palette.surface)
+            .border(1.dp, if (active) palette.accent else palette.border, RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
 private fun BoxChip(
     label: String,
     selected: Boolean,
+    palette: AppPalette,
     onClick: () -> Unit
 ) {
     Text(
         text = label,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
-        color = if (selected) EmeraldDark else TextPrimary,
+        color = if (selected) palette.onAccent else palette.textPrimary,
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Emerald else SurfaceCard)
-            .border(1.dp, if (selected) Emerald else BorderSubtle, RoundedCornerShape(10.dp))
+            .background(if (selected) palette.accent else palette.surface)
+            .border(1.dp, if (selected) palette.accent else palette.border, RoundedCornerShape(10.dp))
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     )

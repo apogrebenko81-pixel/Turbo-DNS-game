@@ -6,6 +6,7 @@ import { HistorySection } from './components/HistorySection';
 import { MobileBottomNav, type MobileTab } from './components/MobileBottomNav';
 import { ResultsTable } from './components/ResultsTable';
 import { SetupSection } from './components/SetupSection';
+import { SnowOverlay } from './components/SnowOverlay';
 import { DNS_PROVIDERS } from './data/dnsProviders';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import {
@@ -335,6 +336,7 @@ export default function App() {
       id="top"
       className="min-h-screen bg-slate-50 pb-20 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 md:pb-0"
     >
+      <SnowOverlay theme={theme} />
       <Header
         isRunning={isRunning}
         onStartTest={handleStartTest}
