@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +25,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,8 +57,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -335,45 +341,86 @@ private fun PingDnsScreen(
             .systemBarsPadding()
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        // Header with Light/Dark and Snow toggles
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // Festive New Year Banner Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(108.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, palette.border, RoundedCornerShape(16.dp))
         ) {
-            Text(
-                text = "PingDNS",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+            Image(
+                painter = painterResource(id = R.drawable.ny_banner),
+                contentDescription = "Новогодний баннер",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x550B0F17), Color(0xCC0B0F17))
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HeaderTogglePill(
+                        label = if (snowEnabled) "Снег: вкл" else "Снег: выкл",
+                        palette = DarkPalette,
+                        active = snowEnabled,
+                        onClick = onToggleSnow
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    HeaderTogglePill(
+                        label = if (palette.isDark) "Светлая" else "Тёмная",
+                        palette = DarkPalette,
+                        active = false,
+                        onClick = onToggleTheme
+                    )
+                }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeaderTogglePill(
-                    label = if (snowEnabled) "Снег: вкл" else "Снег: выкл",
-                    palette = palette,
-                    active = snowEnabled,
-                    onClick = onToggleSnow
-                )
-                HeaderTogglePill(
-                    label = if (palette.isDark) "Светлая" else "Тёмная",
-                    palette = palette,
-                    active = false,
-                    onClick = onToggleTheme
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ny_icon),
+                        contentDescription = "Иконка PingDNS",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(10.dp))
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "PingDNS",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (isActive) {
+                                "Активен: $runningName · кэш: $cacheHits"
+                            } else {
+                                "Новогодний выпуск · v1.3"
+                            },
+                            fontSize = 11.sp,
+                            color = if (isActive) Color(0xFF34D399) else Color(0xFFE2E8F0)
+                        )
+                    }
+                }
             }
         }
-
-        Text(
-            text = if (isActive) {
-                "Активен: $runningName ($runningIp) · из кэша: $cacheHits"
-            } else {
-                "Выберите игру и DNS — приложение подберёт самый стабильный"
-            },
-            fontSize = 12.sp,
-            color = if (isActive) palette.accent else palette.textMuted,
-            modifier = Modifier.padding(top = 4.dp)
-        )
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -532,7 +579,7 @@ private fun PingDnsScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "DNS-серверы · v1.2",
+            text = "DNS-серверы · v1.3",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textPrimary,

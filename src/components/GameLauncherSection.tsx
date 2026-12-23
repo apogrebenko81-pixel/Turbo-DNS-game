@@ -146,36 +146,55 @@ export function GameLauncherSection({
   };
 
   return (
-    <section id="launcher" className="pt-5 pb-6 sm:pt-9 sm:pb-8">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          <h1 className="headline-balance text-[clamp(1.7rem,3.4vw,2.65rem)] font-bold leading-[1.15] tracking-tight text-slate-900 dark:text-white">
-            Быстрый DNS для игр
-          </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Выберите игру и DNS, проверьте реальный пинг и сразу установите рабочий профиль на
-            телефон или ПК.
-          </p>
-        </div>
+    <section id="launcher" className="pt-5 pb-6 sm:pt-8 sm:pb-8">
+      {/* Festive New Year Hero Banner */}
+      <div className="relative mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-[#0B1220] dark:border-white/[0.08]">
+        <img
+          src="/src/assets/images/new_year_hero_banner_1798055708579.jpg"
+          alt="Новогодний игровой стол у зимнего окна со снегом"
+          referrerPolicy="no-referrer"
+          className="h-44 w-full object-cover object-center sm:h-52"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17]/95 via-[#0B0F17]/60 to-[#0B0F17]/25" />
 
-        <div className="flex items-center gap-2">
-          <PWAInstallButton />
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={
-              theme === 'dark'
-                ? 'Включить светлую тему'
-                : 'Включить темную тему'
-            }
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-[18px] w-[18px]" />
-            ) : (
-              <Moon className="h-[18px] w-[18px]" />
-            )}
-          </button>
+        <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-6">
+          <div className="flex items-start justify-end gap-2">
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Включить светлую тему'
+                  : 'Включить темную тему'
+              }
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/20 bg-[#0B0F17]/60 text-white backdrop-blur-sm transition-colors hover:bg-[#0B0F17]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-[18px] w-[18px]" />
+              ) : (
+                <Moon className="h-[18px] w-[18px]" />
+              )}
+            </button>
+          </div>
+
+          <div className="flex items-end gap-3.5 sm:gap-4">
+            <img
+              src="/src/assets/images/new_year_app_icon_1798055709359.jpg"
+              alt="Новогодняя иконка PingDNS"
+              referrerPolicy="no-referrer"
+              className="h-14 w-14 shrink-0 rounded-2xl border border-white/20 object-cover shadow-lg sm:h-16 sm:w-16"
+            />
+            <div className="min-w-0 space-y-1">
+              <h1 className="headline-balance text-[clamp(1.45rem,3vw,2.2rem)] font-bold leading-tight tracking-tight text-white">
+                Быстрый DNS для игр
+              </h1>
+              <p className="max-w-xl text-xs leading-relaxed text-slate-200 sm:text-sm">
+                Выберите игру и DNS, проверьте реальный пинг и сразу включите профиль на
+                телефоне или ПК.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
