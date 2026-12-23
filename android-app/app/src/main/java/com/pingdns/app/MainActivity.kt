@@ -59,6 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -67,6 +70,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -126,7 +131,10 @@ private data class Snowflake(
     val radiusDp: Float,
     val swayAmp: Float,
     val swaySpeed: Float,
+    val spinSpeed: Float,
+    val baseAngle: Float,
     val alpha: Float,
+    val crystal: Boolean,
 )
 
 class MainActivity : ComponentActivity() {
@@ -179,10 +187,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                         if (snowEnabled) {
-                            SnowOverlay(
-                                color = palette.snowColor,
-                                baseAlpha = if (palette.isDark) 0.52f else 0.42f
-                            )
+                            SnowOverlay(isDark = palette.isDark)
                         }
                     }
                 }
@@ -191,22 +196,69 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-private fun SnowOverlay(
-    color: Color,
-    baseAlpha: Float
+private fun DrawScope.drawCrystalFlake(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    angleRad: Float,
+    color: Color
 ) {
+    val strokeW = (radius * 0.14f).coerceAtLeast(1.1f)
+    val branchPos = radius * 0.56f
+    val branchLen = radius * 0.30f
+
+    for (i in 0 until 6) {
+        val arm = angleRad + (i * (PI / 3.0)).toFloat()
+        val cosA = cos(arm)
+        val sinA = sin(arm)
+        val tipX = cx + cosA * radius
+        val tipY = cy + sinA * radius
+        drawLine(
+            color = color,
+            start = Offset(cx, cy),
+            end = Offset(tipX, tipY),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+
+        val midX = cx + cosA * branchPos
+        val midY = cy + sinA * branchPos
+        val leftAngle = arm - 0.65f
+        val rightAngle = arm + 0.65f
+        drawLine(
+            color = color,
+            start = Offset(midX, midY),
+            end = Offset(midX + cos(leftAngle) * branchLen, midY + sin(leftAngle) * branchLen),
+            strokeWidth = strokeW * 0.85f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(midX, midY),
+            end = Offset(midX + cos(rightAngle) * branchLen, midY + sin(rightAngle) * branchLen),
+            strokeWidth = strokeW * 0.85f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun SnowOverlay(isDark: Boolean) {
     val flakes = remember {
         val rng = Random(2026)
-        List(26) {
+        List(30) { idx ->
+            val crystal = idx % 3 != 0
             Snowflake(
                 xFraction = rng.nextFloat(),
                 startY = rng.nextFloat(),
-                speed = 0.035f + rng.nextFloat() * 0.045f,
-                radiusDp = 1.4f + rng.nextFloat() * 2.0f,
-                swayAmp = 8f + rng.nextFloat() * 14f,
-                swaySpeed = 0.6f + rng.nextFloat() * 0.9f,
-                alpha = 0.35f + rng.nextFloat() * 0.65f,
+                speed = if (crystal) 0.032f + rng.nextFloat() * 0.038f else 0.022f + rng.nextFloat() * 0.028f,
+                radiusDp = if (crystal) 4.2f + rng.nextFloat() * 4.2f else 1.5f + rng.nextFloat() * 1.8f,
+                swayAmp = 10f + rng.nextFloat() * 16f,
+                swaySpeed = 0.5f + rng.nextFloat() * 0.8f,
+                spinSpeed = (rng.nextFloat() - 0.5f) * 0.8f,
+                baseAngle = rng.nextFloat() * 6.28f,
+                alpha = if (crystal) 0.45f + rng.nextFloat() * 0.40f else 0.25f + rng.nextFloat() * 0.30f,
+                crystal = crystal,
             )
         }
     }
@@ -227,16 +279,62 @@ private fun SnowOverlay(
         val w = size.width
         val h = size.height
         val density = this.density
+
+        // Accumulated bottom snowdrift (soft layered pile)
+        val grow = (0.55f + (elapsedSec / 12f) * 0.45f).coerceAtMost(1f)
+        val driftH = (26f * density) * grow
+
+        val backPath = Path().apply {
+            moveTo(0f, h)
+            lineTo(0f, h - driftH * 0.85f)
+            cubicTo(w * 0.20f, h - driftH * 1.45f, w * 0.38f, h - driftH * 0.45f, w * 0.56f, h - driftH * 1.0f)
+            cubicTo(w * 0.75f, h - driftH * 1.50f, w * 0.89f, h - driftH * 0.55f, w, h - driftH * 0.90f)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(
+            path = backPath,
+            color = if (isDark) Color(0x38CBD5E1) else Color(0x66BACCE4)
+        )
+
+        val frontPath = Path().apply {
+            moveTo(0f, h)
+            lineTo(0f, h - driftH * 0.50f)
+            cubicTo(w * 0.16f, h - driftH * 0.95f, w * 0.32f, h - driftH * 0.20f, w * 0.48f, h - driftH * 0.68f)
+            cubicTo(w * 0.65f, h - driftH * 1.15f, w * 0.82f, h - driftH * 0.28f, w, h - driftH * 0.62f)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(
+            path = frontPath,
+            color = if (isDark) Color(0xB8F1F5F9) else Color(0xE8FFFFFF)
+        )
+
+        // Real falling crystal snowflakes + soft background snow
+        val flakeRgb = if (isDark) Color(0xFFF1F5F9) else Color(0xFF7691B2)
         for (flake in flakes) {
-            val yFrac = (flake.startY + elapsedSec * flake.speed) % 1.08f
-            val y = (yFrac - 0.04f) * h
+            val yFrac = (flake.startY + elapsedSec * flake.speed) % 1.12f
+            val y = (yFrac - 0.06f) * h
             val sway = sin(elapsedSec * flake.swaySpeed + flake.xFraction * 12f) * flake.swayAmp * density
-            val x = (flake.xFraction * w + sway).coerceIn(0f, w)
-            drawCircle(
-                color = color.copy(alpha = (flake.alpha * baseAlpha).coerceIn(0f, 1f)),
-                radius = flake.radiusDp * density,
-                center = Offset(x, y)
-            )
+            val x = (flake.xFraction * w + sway).coerceIn(-20f, w + 20f)
+            val a = (if (isDark) flake.alpha else flake.alpha * 0.72f).coerceIn(0f, 1f)
+            val rPx = flake.radiusDp * density
+
+            if (flake.crystal) {
+                drawCrystalFlake(
+                    cx = x,
+                    cy = y,
+                    radius = rPx,
+                    angleRad = flake.baseAngle + elapsedSec * flake.spinSpeed,
+                    color = flakeRgb.copy(alpha = a)
+                )
+            } else {
+                drawCircle(
+                    color = flakeRgb.copy(alpha = a),
+                    radius = rPx,
+                    center = Offset(x, y)
+                )
+            }
         }
     }
 }
@@ -412,7 +510,7 @@ private fun PingDnsScreen(
                             text = if (isActive) {
                                 "Активен: $runningName · кэш: $cacheHits"
                             } else {
-                                "Новогодний выпуск · v1.3"
+                                "Новогодний выпуск · v1.4"
                             },
                             fontSize = 11.sp,
                             color = if (isActive) Color(0xFF34D399) else Color(0xFFE2E8F0)
@@ -579,7 +677,7 @@ private fun PingDnsScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "DNS-серверы · v1.3",
+            text = "DNS-серверы · v1.4",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textPrimary,
@@ -660,7 +758,7 @@ private fun PingDnsScreen(
                     fontSize = 11.sp,
                     color = palette.textMuted,
                     lineHeight = 16.sp,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                    modifier = Modifier.padding(top = 6.dp, bottom = 38.dp)
                 )
             }
         }
