@@ -83,6 +83,7 @@ export default function App() {
   );
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isQuickTesting, setIsQuickTesting] = useState<boolean>(false);
+  const [santaTrigger, setSantaTrigger] = useState<number>(0);
   const [completedCount, setCompletedCount] = useState<number>(0);
   const [currentProviderName, setCurrentProviderName] = useState<string | null>(
     null
@@ -171,6 +172,7 @@ export default function App() {
   }, []);
 
   const handleQuickTestSelected = useCallback(async () => {
+    setSantaTrigger((n) => n + 1);
     const provider =
       DNS_PROVIDERS.find((p) => p.id === selectedProviderId) ?? DNS_PROVIDERS[0];
 
@@ -206,6 +208,7 @@ export default function App() {
   }, [selectedProviderId, activeDomain]);
 
   const handleStartTest = useCallback(async () => {
+    setSantaTrigger((n) => n + 1);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -363,6 +366,7 @@ export default function App() {
           completedCount={completedCount}
           currentProviderName={currentProviderName}
           theme={theme}
+          santaTrigger={santaTrigger}
           onDeviceChange={setDevice}
           onSelectGame={handleSelectGame}
           onSelectProvider={(id) => setSelectedProviderId(id)}

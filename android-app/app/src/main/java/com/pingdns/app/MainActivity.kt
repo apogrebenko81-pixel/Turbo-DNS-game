@@ -10,6 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,13 +61,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -340,6 +351,203 @@ private fun SnowOverlay(isDark: Boolean) {
 }
 
 @Composable
+private fun SantaInButtonOverlay(
+    triggerId: Int,
+    onActiveChange: (Boolean) -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(triggerId) {
+        visible = true
+        onActiveChange(true)
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 2350, easing = LinearEasing)
+        )
+        visible = false
+        onActiveChange(false)
+    }
+
+    if (!visible) return
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val p = progress.value
+        val w = size.width
+        val h = size.height
+        val density = this.density
+
+        val fadeIn = (p / 0.10f).coerceIn(0f, 1f)
+        val fadeOut = ((1f - p) / 0.12f).coerceIn(0f, 1f)
+        val bgAlpha = minOf(fadeIn, fadeOut)
+
+        // Festive night sky inside the button
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color(0xFF0B1F2E), Color(0xFF0F3530), Color(0xFF0B1F2E))
+            ),
+            alpha = bgAlpha
+        )
+
+        // Twinkling mini stars
+        val twinkleA = (0.35f + 0.65f * kotlin.math.abs(sin(p * PI * 9.0).toFloat())) * bgAlpha
+        val twinkleB = (0.35f + 0.65f * kotlin.math.abs(cos(p * PI * 8.0).toFloat())) * bgAlpha
+        drawCircle(Color(0xFFFDE68A).copy(alpha = twinkleA), radius = 1.6f * density, center = Offset(w * 0.14f, h * 0.24f))
+        drawCircle(Color.White.copy(alpha = twinkleB), radius = 1.3f * density, center = Offset(w * 0.28f, h * 0.72f))
+        drawCircle(Color(0xFFA7F3D0).copy(alpha = twinkleA), radius = 1.5f * density, center = Offset(w * 0.48f, h * 0.26f))
+        drawCircle(Color(0xFFFEF3C7).copy(alpha = twinkleB), radius = 1.4f * density, center = Offset(w * 0.65f, h * 0.74f))
+        drawCircle(Color.White.copy(alpha = twinkleA), radius = 1.5f * density, center = Offset(w * 0.82f, h * 0.22f))
+        drawCircle(Color(0xFFFDE68A).copy(alpha = twinkleB), radius = 1.2f * density, center = Offset(w * 0.90f, h * 0.65f))
+
+        // Scale Santa + reindeer to fit cleanly inside the button height
+        val s = (h * 0.72f) / 60f
+        val spriteWidth = 215f * s
+        val x = -spriteWidth + (w + spriteWidth + 12f * s) * p
+        val y = (h - 60f * s) / 2f - 10f * s + sin(p * PI * 3.0).toFloat() * (2.2f * density)
+        val bob = sin(p * PI * 12.0).toFloat() * (2.8f * s)
+        val tilt = cos(p * PI * 3.0).toFloat() * 3.5f
+
+        withTransform({
+            translate(left = x, top = y)
+            rotate(degrees = tilt, pivot = Offset(108f * s, 40f * s))
+        }) {
+            // Golden stardust trail
+            val sparkAlpha = (0.45f + 0.55f * kotlin.math.abs(sin(p * PI * 14.0).toFloat())).coerceIn(0f, 1f)
+            drawCircle(Color(0xFFFDE68A).copy(alpha = sparkAlpha), radius = 2.6f * s, center = Offset(8f * s, 60f * s))
+            drawCircle(Color(0xFFFEF3C7).copy(alpha = 0.85f), radius = 2.0f * s, center = Offset(22f * s, 52f * s))
+            drawCircle(Color(0xFFFBBF24).copy(alpha = sparkAlpha), radius = 3.1f * s, center = Offset(34f * s, 64f * s))
+            drawCircle(Color(0xFF34D399).copy(alpha = 0.9f), radius = 2.2f * s, center = Offset(44f * s, 48f * s))
+            drawCircle(Color.White.copy(alpha = 0.8f), radius = 1.7f * s, center = Offset(16f * s, 67f * s))
+
+            // Golden reins
+            val reins = Path().apply {
+                moveTo(112f * s, 45f * s)
+                quadraticBezierTo(136f * s, 54f * s, 162f * s, (38f * s) + bob)
+            }
+            drawPath(
+                path = reins,
+                color = Color(0xFFFBBF24),
+                style = Stroke(width = 2.2f * s, cap = StrokeCap.Round)
+            )
+
+            // Green gift sack
+            drawOval(
+                color = Color(0xFF10B981),
+                topLeft = Offset(55f * s, 24f * s),
+                size = Size(26f * s, 24f * s)
+            )
+            drawRoundRect(
+                color = Color(0xFFFBBF24),
+                topLeft = Offset(63f * s, 21f * s),
+                size = Size(10f * s, 4f * s),
+                cornerRadius = CornerRadius(2f * s, 2f * s)
+            )
+
+            // Santa torso + arm trim
+            drawOval(
+                color = Color(0xFFDC2626),
+                topLeft = Offset(82f * s, 27f * s),
+                size = Size(28f * s, 24f * s)
+            )
+            drawRoundRect(
+                color = Color(0xFFF8FAFC),
+                topLeft = Offset(101f * s, 38f * s),
+                size = Size(12f * s, 5f * s),
+                cornerRadius = CornerRadius(2.5f * s, 2.5f * s)
+            )
+            // Santa face & beard
+            drawCircle(Color(0xFFFDBA74), radius = 6.5f * s, center = Offset(97f * s, 22f * s))
+            drawOval(
+                color = Color.White,
+                topLeft = Offset(92f * s, 23f * s),
+                size = Size(13f * s, 9f * s)
+            )
+            // Santa hat
+            val hat = Path().apply {
+                moveTo(90f * s, 18f * s)
+                lineTo(106f * s, 12f * s)
+                lineTo(100f * s, 18f * s)
+                close()
+            }
+            drawPath(hat, Color(0xFFDC2626))
+            val hatTail = Path().apply {
+                moveTo(92f * s, 17f * s)
+                lineTo(80f * s, 21f * s)
+                lineTo(90f * s, 20f * s)
+                close()
+            }
+            drawPath(hatTail, Color(0xFFDC2626))
+            drawRoundRect(
+                color = Color(0xFFF8FAFC),
+                topLeft = Offset(89f * s, 15f * s),
+                size = Size(16f * s, 4.2f * s),
+                cornerRadius = CornerRadius(2f * s, 2f * s)
+            )
+            drawCircle(Color.White, radius = 3.0f * s, center = Offset(79f * s, 22f * s))
+
+            // Sleigh golden runner
+            val runner = Path().apply {
+                moveTo(50f * s, 67f * s)
+                cubicTo(45f * s, 67f * s, 45f * s, 60f * s, 51f * s, 60f * s)
+                moveTo(50f * s, 66f * s)
+                lineTo(111f * s, 66f * s)
+                cubicTo(119f * s, 66f * s, 124f * s, 60f * s, 123f * s, 54f * s)
+            }
+            drawPath(
+                path = runner,
+                color = Color(0xFFFBBF24),
+                style = Stroke(width = 3.2f * s, cap = StrokeCap.Round)
+            )
+            drawLine(Color(0xFFF59E0B), Offset(66f * s, 58f * s), Offset(66f * s, 66f * s), strokeWidth = 2.6f * s)
+            drawLine(Color(0xFFF59E0B), Offset(100f * s, 58f * s), Offset(100f * s, 66f * s), strokeWidth = 2.6f * s)
+
+            // Sleigh red body
+            val hull = Path().apply {
+                moveTo(51f * s, 43f * s)
+                lineTo(60f * s, 41f * s)
+                cubicTo(65f * s, 48f * s, 75f * s, 49f * s, 84f * s, 45f * s)
+                lineTo(112f * s, 42f * s)
+                cubicTo(118f * s, 42f * s, 121f * s, 49f * s, 117f * s, 56f * s)
+                cubicTo(114f * s, 60f * s, 108f * s, 60f * s, 102f * s, 60f * s)
+                lineTo(60f * s, 60f * s)
+                cubicTo(53f * s, 60f * s, 49f * s, 52f * s, 51f * s, 43f * s)
+                close()
+            }
+            drawPath(hull, Color(0xFFEF4444))
+
+            // Leaping Reindeer (Rudolph)
+            withTransform({ translate(top = bob) }) {
+                drawLine(Color(0xFF92400E), Offset(157f * s, 50f * s), Offset(144f * s, 62f * s), strokeWidth = 3.5f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFFB45309), Offset(162f * s, 51f * s), Offset(152f * s, 64f * s), strokeWidth = 3.2f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFFB45309), Offset(182f * s, 48f * s), Offset(194f * s, 57f * s), strokeWidth = 3.5f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFF92400E), Offset(185f * s, 45f * s), Offset(200f * s, 50f * s), strokeWidth = 3.2f * s, cap = StrokeCap.Round)
+                drawOval(Color(0xFFF8FAFC), topLeft = Offset(146f * s, 41f * s), size = Size(8f * s, 5f * s))
+                drawOval(Color(0xFFB45309), topLeft = Offset(152f * s, 37f * s), size = Size(36f * s, 17f * s))
+                drawLine(Color(0xFFDC2626), Offset(180f * s, 38f * s), Offset(188f * s, 43f * s), strokeWidth = 3.6f * s, cap = StrokeCap.Round)
+                drawCircle(Color(0xFFFBBF24), radius = 2.4f * s, center = Offset(186f * s, 44f * s))
+                val neck = Path().apply {
+                    moveTo(180f * s, 42f * s)
+                    lineTo(189f * s, 26f * s)
+                    lineTo(196f * s, 30f * s)
+                    lineTo(187f * s, 45f * s)
+                    close()
+                }
+                drawPath(neck, Color(0xFFB45309))
+                drawOval(Color(0xFFD97706), topLeft = Offset(189f * s, 21f * s), size = Size(17f * s, 11f * s))
+                drawLine(Color(0xFFFDE68A), Offset(191f * s, 22f * s), Offset(188f * s, 10f * s), strokeWidth = 2.2f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFFFDE68A), Offset(189f * s, 15f * s), Offset(184f * s, 12f * s), strokeWidth = 2.0f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFFFDE68A), Offset(194f * s, 21f * s), Offset(197f * s, 9f * s), strokeWidth = 2.2f * s, cap = StrokeCap.Round)
+                drawLine(Color(0xFFFDE68A), Offset(196f * s, 14f * s), Offset(202f * s, 12f * s), strokeWidth = 2.0f * s, cap = StrokeCap.Round)
+                drawCircle(Color(0xFF0F172A), radius = 1.4f * s, center = Offset(197f * s, 25f * s))
+                drawCircle(Color(0xFFEF4444).copy(alpha = 0.45f), radius = 6.0f * s, center = Offset(206f * s, 27f * s))
+                drawCircle(Color(0xFFEF4444), radius = 3.2f * s, center = Offset(206f * s, 27f * s))
+            }
+        }
+    }
+}
+
+@Composable
 private fun PingDnsScreen(
     palette: AppPalette,
     snowEnabled: Boolean,
@@ -359,6 +567,8 @@ private fun PingDnsScreen(
     var selectedGameIndex by remember { mutableStateOf(0) }
     var lowLatencyMode by remember { mutableStateOf(true) }
     var isTesting by remember { mutableStateOf(false) }
+    var santaTrigger by remember { mutableIntStateOf(0) }
+    var santaFlying by remember { mutableStateOf(false) }
     val statsMap = remember { mutableStateMapOf<String, DnsPingStats?>() }
 
     val selectedGame = DnsCatalog.GAME_DOMAINS[selectedGameIndex]
@@ -398,6 +608,7 @@ private fun PingDnsScreen(
             stopVpnService()
             return
         }
+        santaTrigger += 1
         val prepareIntent = VpnService.prepare(context)
         if (prepareIntent != null) {
             vpnPermissionLauncher.launch(prepareIntent)
@@ -510,7 +721,7 @@ private fun PingDnsScreen(
                             text = if (isActive) {
                                 "Активен: $runningName · кэш: $cacheHits"
                             } else {
-                                "Новогодний выпуск · v1.4"
+                                "Новогодний выпуск · v1.6"
                             },
                             fontSize = 11.sp,
                             color = if (isActive) Color(0xFF34D399) else Color(0xFFE2E8F0)
@@ -609,7 +820,7 @@ private fun PingDnsScreen(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "Wi-Fi Low-Latency + кэш DNS + резервный опрос",
+                        text = "Wi-Fi Low-Latency · кэш DNS · резерв",
                         fontSize = 11.sp,
                         color = palette.textMuted
                     )
@@ -630,26 +841,50 @@ private fun PingDnsScreen(
 
             val isSameActive =
                 isActive && runningIp == selectedProvider.primary && lowLatencyRunning == lowLatencyMode
+            val buttonLabelAlpha by animateFloatAsState(
+                targetValue = if (santaFlying) 0.14f else 1f,
+                animationSpec = tween(durationMillis = 220),
+                label = "btnLabelAlpha"
+            )
             Button(
                 onClick = { requestStartOrStop() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(52.dp),
                 shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isSameActive) palette.danger else palette.accent,
-                    contentColor = if (isSameActive) Color.White else palette.onAccent
+                    containerColor = when {
+                        santaFlying -> Color(0xFF0B2530)
+                        isSameActive -> palette.danger
+                        else -> palette.accent
+                    },
+                    contentColor = if (isSameActive || santaFlying) Color.White else palette.onAccent
                 )
             ) {
-                Text(
-                    text = when {
-                        isSameActive -> "Остановить DNS"
-                        isActive -> "Применить ${selectedProvider.name}"
-                        else -> "Запустить DNS и играть"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = when {
+                            isSameActive -> "Остановить DNS"
+                            isActive -> "Применить ${selectedProvider.name}"
+                            else -> "Запустить DNS и играть"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.alpha(buttonLabelAlpha)
+                    )
+                    if (santaTrigger > 0) {
+                        SantaInButtonOverlay(
+                            triggerId = santaTrigger,
+                            onActiveChange = { santaFlying = it }
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -677,7 +912,7 @@ private fun PingDnsScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "DNS-серверы · v1.4",
+            text = "DNS-серверы · v1.6",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textPrimary,

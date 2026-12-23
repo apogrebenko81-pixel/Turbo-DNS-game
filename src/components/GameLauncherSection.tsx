@@ -18,6 +18,7 @@ import {
 import { buildPlatformGuide, downloadTextFile } from '../lib/setupScripts';
 import type { DnsProvider, DnsResult } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SantaFlyOverlay } from './SantaFlyOverlay';
 
 interface GameLauncherSectionProps {
   providers: DnsProvider[];
@@ -32,6 +33,7 @@ interface GameLauncherSectionProps {
   completedCount: number;
   currentProviderName: string | null;
   theme: 'dark' | 'light';
+  santaTrigger: number;
   onDeviceChange: (device: DevicePlatform) => void;
   onSelectGame: (gameId: string, domain: string) => void;
   onSelectProvider: (providerId: string) => void;
@@ -64,6 +66,7 @@ export function GameLauncherSection({
   completedCount,
   currentProviderName,
   theme,
+  santaTrigger,
   onDeviceChange,
   onSelectGame,
   onSelectProvider,
@@ -74,6 +77,9 @@ export function GameLauncherSection({
   onToggleTheme,
 }: GameLauncherSectionProps) {
   const [actionDone, setActionDone] = useState<string | null>(null);
+  const [localSantaCount, setLocalSantaCount] = useState<number>(0);
+  const [isSantaFlying, setIsSantaFlying] = useState<boolean>(false);
+  const combinedSantaTrigger = santaTrigger + localSantaCount;
 
   const selectedProvider =
     providers.find((p) => p.id === selectedProviderId) ?? providers[0];
@@ -114,6 +120,7 @@ export function GameLauncherSection({
   };
 
   const handlePrimaryActivate = async () => {
+    setLocalSantaCount((n) => n + 1);
     if (effectiveDevice === 'ios') {
       downloadAppleMobileConfig(selectedProvider);
       flashAction('Профиль .mobileconfig скачан — откройте Настройки → Профиль загружен');
@@ -438,20 +445,30 @@ export function GameLauncherSection({
             <button
               type="button"
               onClick={handlePrimaryActivate}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+              className="relative flex min-h-[50px] w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
             >
-              {effectiveDevice === 'android' ? (
-                <Copy className="h-4 w-4" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              <span>
-                {effectiveDevice === 'ios'
-                  ? 'Скачать профиль DNS (.mobileconfig)'
-                  : effectiveDevice === 'android'
-                    ? 'Скопировать хост Частного DNS'
-                    : 'Скачать запуск DNS (.bat)'}
+              <span
+                className={`inline-flex items-center justify-center gap-2 transition-opacity duration-200 ${
+                  isSantaFlying ? 'opacity-15' : 'opacity-100'
+                }`}
+              >
+                {effectiveDevice === 'android' ? (
+                  <Copy className="h-4 w-4" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                <span>
+                  {effectiveDevice === 'ios'
+                    ? 'Скачать профиль DNS (.mobileconfig)'
+                    : effectiveDevice === 'android'
+                      ? 'Скопировать хост Частного DNS'
+                      : 'Скачать запуск DNS (.bat)'}
+                </span>
               </span>
+              <SantaFlyOverlay
+                triggerCount={combinedSantaTrigger}
+                onActiveChange={setIsSantaFlying}
+              />
             </button>
 
             <div className="grid grid-cols-2 gap-2">
